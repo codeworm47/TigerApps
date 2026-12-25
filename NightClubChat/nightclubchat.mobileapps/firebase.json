@@ -1,0 +1,41 @@
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "nightclubchat-tigerapps",
+          "appId": "1:376775229333:android:0a9520f0e7705b8b9cc09c",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "ios": {
+        "default": {
+          "projectId": "nightclubchat-tigerapps",
+          "appId": "1:376775229333:ios:a74c8670974da0b99cc09c",
+          "uploadDebugSymbols": false,
+          "fileOutput": "ios/Runner/GoogleService-Info.plist"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "nightclubchat-tigerapps",
+          "configurations": {
+            "android": "1:376775229333:android:0a9520f0e7705b8b9cc09c",
+            "ios": "1:376775229333:ios:a74c8670974da0b99cc09c"
+          }
+        }
+      }
+    }
+  },
+  "firestore": {
+    "database": "(default)",
+    "location": "eur3",
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "auth": {
+    "providers": {
+      "anonymous": true
+    }
+  }
+}

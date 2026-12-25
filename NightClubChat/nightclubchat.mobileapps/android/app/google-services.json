@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "376775229333",
+    "project_id": "nightclubchat-tigerapps",
+    "storage_bucket": "nightclubchat-tigerapps.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:376775229333:android:0a9520f0e7705b8b9cc09c",
+        "android_client_info": {
+          "package_name": "com.tigerapps.nightclubchat"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBJANSdBBh3cWowkxI-dgzqSvunOIwD2cU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
