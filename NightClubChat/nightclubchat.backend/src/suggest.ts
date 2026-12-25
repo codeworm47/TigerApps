@@ -1,3 +1,5 @@
+import { cacheKey, type LruCache } from "./cache";
+
 export const MAX_BODY_BYTES = 16_384;
 export const MAX_MESSAGE_CHARS = 200;
 export const MAX_HISTORY_ITEMS = 6;
@@ -42,6 +44,7 @@ export interface Deps {
 	llmConfigured: boolean;
 	suggester: Suggester;
 	rateLimit?: () => Promise<boolean>;
+	cache?: LruCache<Promise<string[]>>;
 }
 
 export class ApiError extends Error {
@@ -138,6 +141,17 @@ export function extractSuggestions(result: unknown): string[] {
 	return suggestions;
 }
 
+async function suggest(suggester: Suggester, message: string, history: Turn[]): Promise<string[]> {
+	let result: unknown;
+	try {
+		result = await suggester(buildPrompt(message, history));
+	} catch (err) {
+		console.log(`llm_error ${describeError(err)}`);
+		throw new ApiError(502, "LLM request failed");
+	}
+	return extractSuggestions(result);
+}
+
 export function json(status: number, payload: unknown): Response {
 	return Response.json(payload, { status });
 }
@@ -155,14 +169,20 @@ export async function handle(request: Request, deps: Deps): Promise<Response> {
 		const { message, history } = parseBody(body);
 		if (!deps.llmConfigured) throw new ApiError(502, "LLM is not configured");
 
-		let result: unknown;
-		try {
-			result = await deps.suggester(buildPrompt(message, history));
-		} catch (err) {
-			console.log(`llm_error ${describeError(err)}`);
-			throw new ApiError(502, "LLM request failed");
+		const { cache } = deps;
+		if (!cache) return json(200, { suggestions: await suggest(deps.suggester, message, history) });
+
+		const key = await cacheKey([message, history]);
+		let pending = cache.get(key);
+		if (!pending) {
+			pending = suggest(deps.suggester, message, history);
+			cache.set(key, pending);
+			const current = pending;
+			current.catch(() => {
+				if (cache.peek(key) === current) cache.delete(key);
+			});
 		}
-		return json(200, { suggestions: extractSuggestions(result) });
+		return json(200, { suggestions: await pending });
 	} catch (err) {
 		if (err instanceof ApiError) return json(err.status, { error: err.message });
 		console.log(`internal_error ${describeError(err)}`);

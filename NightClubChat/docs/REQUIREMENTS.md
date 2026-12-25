@@ -87,7 +87,7 @@ NightClubChat/
   - Reply in the same language as `message`.
   - Use structured output (see 2.1) to guarantee the shape.
   - Low token budget (`max_tokens` ~100), temperature ~0.9.
-  - Stateless; no storage of user text; no logging of message content.
+  - Stateless; no storage of user text; no logging of message content. Responses may be cached in memory (LRU, bounded item count) under a hash of the request, never the text itself.
   - CORS not required (mobile only). Requires a shared `X-App-Key` header (secret `APP_KEY`).
 
 ## 6. Data Model (Firestore)

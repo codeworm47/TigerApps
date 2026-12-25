@@ -1,5 +1,8 @@
 import { type LlmConfig, makeSuggester, MAX_TOKENS, type Provider, PROVIDERS, TIMEOUT_MS } from "./llm";
+import { LruCache } from "./cache";
 import { handle } from "./suggest";
+
+const cache = new LruCache<Promise<string[]>>();
 
 const API_KEY_NAMES: Record<Provider, keyof Env | undefined> = {
 	openai: "OPENAI_API_KEY",
@@ -37,6 +40,7 @@ export default {
 			appKey: env.APP_KEY,
 			llmConfigured: config !== undefined,
 			suggester: config ? makeSuggester(config, env.AI) : async () => undefined,
+			cache,
 			rateLimit: async () => {
 				try {
 					const { success } = await env.RATE_LIMITER.limit({ key: request.headers.get("cf-connecting-ip") ?? "unknown" });

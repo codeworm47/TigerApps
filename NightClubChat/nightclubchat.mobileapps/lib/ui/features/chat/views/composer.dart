@@ -14,6 +14,8 @@ class Composer extends StatelessWidget {
     required this.onSend,
     this.onSideChanged,
     this.autofocus = false,
+    this.hint = 'Say something',
+    this.showSendButton = true,
   });
 
   final TextEditingController controller;
@@ -22,6 +24,8 @@ class Composer extends StatelessWidget {
   final VoidCallback onSend;
   final ValueChanged<Side>? onSideChanged;
   final bool autofocus;
+  final String hint;
+  final bool showSendButton;
 
   static const _counterThreshold = 150;
 
@@ -41,7 +45,10 @@ class Composer extends StatelessWidget {
               _SideSwitch(side: side, onChanged: onSideChanged),
             if (length >= _counterThreshold)
               Padding(
-                padding: const EdgeInsets.only(right: 72, bottom: 6),
+                padding: EdgeInsets.only(
+                  right: showSendButton ? 72 : 20,
+                  bottom: 6,
+                ),
                 child: Text(
                   '${Message.maxLength - length} left',
                   textAlign: TextAlign.end,
@@ -66,7 +73,7 @@ class Composer extends StatelessWidget {
                     onSubmitted: (_) => onSend(),
                     style: const TextStyle(fontSize: 20, height: 1.25),
                     decoration: InputDecoration(
-                      hintText: 'Say something',
+                      hintText: hint,
                       hintStyle: const TextStyle(color: Palette.muted),
                       filled: true,
                       fillColor: Palette.plumLight,
@@ -79,33 +86,35 @@ class Composer extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(width: 10),
-                AnimatedOpacity(
-                  opacity: canSend ? 1 : 0.4,
-                  duration: Motion.press,
-                  child: Pressable(
-                    semanticLabel: 'Send',
-                    borderRadius: BorderRadius.circular(30),
-                    onPressed: canSend ? onSend : null,
-                    child: Container(
-                      width: 58,
-                      height: 58,
-                      decoration: const BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [Palette.hotPink, Palette.magenta],
+                if (showSendButton) ...[
+                  const SizedBox(width: 10),
+                  AnimatedOpacity(
+                    opacity: canSend ? 1 : 0.4,
+                    duration: Motion.press,
+                    child: Pressable(
+                      semanticLabel: 'Send',
+                      borderRadius: BorderRadius.circular(30),
+                      onPressed: canSend ? onSend : null,
+                      child: Container(
+                        width: 58,
+                        height: 58,
+                        decoration: const BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [Palette.hotPink, Palette.magenta],
+                          ),
                         ),
-                      ),
-                      child: const Icon(
-                        Icons.arrow_upward_rounded,
-                        size: 30,
-                        color: Palette.cream,
+                        child: const Icon(
+                          Icons.arrow_upward_rounded,
+                          size: 30,
+                          color: Palette.cream,
+                        ),
                       ),
                     ),
                   ),
-                ),
+                ],
               ],
             ),
           ],

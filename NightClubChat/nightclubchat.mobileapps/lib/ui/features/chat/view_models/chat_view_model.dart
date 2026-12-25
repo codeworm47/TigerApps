@@ -11,6 +11,12 @@ enum ChatMode { compose, reply, stage, closing }
 
 sealed class SuggestionsState {
   const SuggestionsState();
+
+  bool get nothingToSuggest => switch (this) {
+    SuggestionsLoading() => false,
+    SuggestionsReady(:final replies) => replies.isEmpty,
+    SuggestionsFailed() => true,
+  };
 }
 
 class SuggestionsLoading extends SuggestionsState {
@@ -74,6 +80,9 @@ class ChatViewModel extends ChangeNotifier {
   SuggestionsState get suggestions => _suggestions;
   String? _suggestionsFor;
 
+  bool get typingOnStage =>
+      _mode == ChatMode.stage && _suggestions.nothingToSuggest;
+
   Side? _chosenSide;
   Side get composeSide => _chosenSide ?? _nextSide;
 
@@ -101,8 +110,9 @@ class ChatViewModel extends ChangeNotifier {
   }
 
   bool sendTyped(String text) {
-    if (_mode != ChatMode.compose && _mode != ChatMode.reply) return false;
-    return _send(text, MessageSource.typed);
+    final canType =
+        _mode == ChatMode.compose || _mode == ChatMode.reply || typingOnStage;
+    return canType && _send(text, MessageSource.typed);
   }
 
   bool sendSuggestion(String text) {

@@ -12,12 +12,14 @@ class PillButton extends StatelessWidget {
     required this.onPressed,
     this.style = PillStyle.glass,
     this.icon,
+    this.fontSize = 19,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final PillStyle style;
   final IconData? icon;
+  final double fontSize;
 
   static const _radius = BorderRadius.all(Radius.circular(30));
   static const _innerRadius = BorderRadius.all(Radius.circular(28.5));
@@ -56,8 +58,8 @@ class PillButton extends StatelessWidget {
                         label,
                         textAlign: TextAlign.center,
                         textWidthBasis: TextWidthBasis.longestLine,
-                        style: const TextStyle(
-                          fontSize: 19,
+                        style: TextStyle(
+                          fontSize: fontSize,
                           height: 1.2,
                           fontWeight: FontWeight.w600,
                           color: Palette.cream,

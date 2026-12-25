@@ -21,6 +21,7 @@ void main() {
               onRetry: () => events.add('retry'),
               onType: () => events.add('type'),
               onNotInterested: () => events.add('not interested'),
+              composer: const Text('composer'),
             ),
           ),
         ),
@@ -31,7 +32,7 @@ void main() {
 
   Future<void> expectFixedOptionsWork(WidgetTester tester) async {
     events.clear();
-    await tester.tap(find.text('Type your own answer'));
+    await tester.tap(find.text('Type YOUR answer!'));
     await tester.tap(find.text('NOT interested'));
     expect(events, ['type', 'not interested']);
   }
@@ -55,24 +56,54 @@ void main() {
     await expectFixedOptionsWork(tester);
   });
 
-  testWidgets('empty: only options 3 and 4, no retry', (tester) async {
+  Future<void> expectTypingIsOpen(WidgetTester tester) async {
+    expect(shimmer, findsNothing);
+    expect(find.text('composer'), findsOneWidget);
+    expect(find.text('Type YOUR answer!'), findsNothing);
+    expect(find.byType(PillButton), findsOneWidget);
+    events.clear();
+    await tester.tap(find.text('NOT interested'));
+    expect(events, ['not interested']);
+  }
+
+  testWidgets('empty: typing is open next to NOT interested, no retry', (
+    tester,
+  ) async {
     await show(tester, const SuggestionsReady([]));
 
-    expect(shimmer, findsNothing);
     expect(retry, findsNothing);
-    expect(find.byType(PillButton), findsNWidgets(2));
-    await expectFixedOptionsWork(tester);
+    await expectTypingIsOpen(tester);
   });
 
-  testWidgets('error: retry shown instead of suggestions', (tester) async {
+  testWidgets('error: typing is open next to NOT interested, with retry', (
+    tester,
+  ) async {
     await show(tester, const SuggestionsFailed());
 
-    expect(shimmer, findsNothing);
-    expect(find.byType(PillButton), findsNWidgets(2));
     await tester.tap(retry);
     expect(events, ['retry']);
-    await expectFixedOptionsWork(tester);
+    await expectTypingIsOpen(tester);
   });
+
+  testWidgets(
+    'own answer and NOT interested are set apart from the options above',
+    (tester) async {
+      await show(tester, const SuggestionsReady(['Only with you', 'Prove it']));
+
+      double gap(Finder above, Finder below) =>
+          tester.getTopLeft(below).dy - tester.getBottomLeft(above).dy;
+      final pills = find.byType(PillButton);
+      final betweenSuggestions = gap(pills.at(0), pills.at(1));
+      expect(
+        gap(pills.at(1), pills.at(2)),
+        greaterThan(2 * betweenSuggestions),
+      );
+      expect(
+        gap(pills.at(2), pills.at(3)),
+        greaterThan(2 * betweenSuggestions),
+      );
+    },
+  );
 
   testWidgets('every option is at least 56pt tall and labelled', (
     tester,

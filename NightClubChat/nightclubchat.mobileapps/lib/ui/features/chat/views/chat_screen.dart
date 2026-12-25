@@ -64,7 +64,6 @@ class _ChatScreenState extends State<ChatScreen> {
   void _send() {
     if (!_viewModel.sendTyped(_input.text)) return;
     HapticFeedback.mediumImpact();
-    _input.clear();
     _resetStage();
   }
 
@@ -72,7 +71,13 @@ class _ChatScreenState extends State<ChatScreen> {
     if (_viewModel.sendSuggestion(text)) _resetStage();
   }
 
+  void _notInterested() {
+    _viewModel.notInterested();
+    _resetStage();
+  }
+
   void _resetStage() {
+    _input.clear();
     _inputFocus.unfocus();
     if (_stageScroll.hasClients) _stageScroll.jumpTo(0);
   }
@@ -122,7 +127,8 @@ class _ChatScreenState extends State<ChatScreen> {
           child: Scaffold(
             resizeToAvoidBottomInset:
                 _viewModel.mode == ChatMode.compose ||
-                _viewModel.mode == ChatMode.reply,
+                _viewModel.mode == ChatMode.reply ||
+                _viewModel.typingOnStage,
             body: SafeArea(
               child: Center(
                 child: ConstrainedBox(
@@ -179,6 +185,8 @@ class _ChatScreenState extends State<ChatScreen> {
                     child: CustomScrollView(
                       controller: _stageScroll,
                       center: _stageKey,
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
                       slivers: [
                         SliverList.builder(
                           itemCount: earlier.length,
@@ -188,10 +196,15 @@ class _ChatScreenState extends State<ChatScreen> {
                         ),
                         SliverToBoxAdapter(
                           key: _stageKey,
-                          child: MessageStage(
-                            key: ValueKey(latest.id),
-                            message: latest,
-                            height: constraints.maxHeight,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            excludeFromSemantics: true,
+                            onTap: _inputFocus.unfocus,
+                            child: MessageStage(
+                              key: ValueKey(latest.id),
+                              message: latest,
+                              height: constraints.maxHeight,
+                            ),
                           ),
                         ),
                       ],
@@ -212,13 +225,23 @@ class _ChatScreenState extends State<ChatScreen> {
           ConstrainedBox(
             constraints: BoxConstraints(maxHeight: screen.maxHeight * 0.68),
             child: SingleChildScrollView(
+              reverse: _viewModel.typingOnStage,
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
               child: ReplyOptions(
                 suggestions: _viewModel.suggestions,
                 onSuggestion: _sendSuggestion,
                 onRetry: _viewModel.loadSuggestions,
                 onType: _viewModel.typeReply,
-                onNotInterested: _viewModel.notInterested,
+                onNotInterested: _notInterested,
+                composer: Composer(
+                  controller: _input,
+                  focusNode: _inputFocus,
+                  side: _viewModel.composeSide,
+                  autofocus: true,
+                  hint: ReplyOptions.typeLabel,
+                  showSendButton: false,
+                  onSend: _send,
+                ),
               ),
             ),
           ),

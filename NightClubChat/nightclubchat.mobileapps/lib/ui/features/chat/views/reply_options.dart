@@ -12,6 +12,7 @@ class ReplyOptions extends StatelessWidget {
     required this.onRetry,
     required this.onType,
     required this.onNotInterested,
+    required this.composer,
   });
 
   final SuggestionsState suggestions;
@@ -19,8 +20,11 @@ class ReplyOptions extends StatelessWidget {
   final VoidCallback onRetry;
   final VoidCallback onType;
   final VoidCallback onNotInterested;
+  final Widget composer;
 
+  static const typeLabel = 'Type YOUR answer!';
   static const _gap = SizedBox(height: 10);
+  static const _groupGap = SizedBox(height: 28);
 
   @override
   Widget build(BuildContext context) {
@@ -33,26 +37,31 @@ class ReplyOptions extends StatelessWidget {
             _SuggestionShimmer(label: 'Finding replies'),
             _gap,
             _SuggestionShimmer(),
-            _gap,
+            _groupGap,
           ],
           SuggestionsReady(:final replies) => [
-            for (final reply in replies) ...[
+            for (final (i, reply) in replies.indexed) ...[
+              if (i > 0) _gap,
               PillButton(
                 label: reply,
                 icon: Icons.auto_awesome,
                 onPressed: () => onSuggestion(reply),
               ),
-              _gap,
             ],
+            if (replies.isNotEmpty) _groupGap,
           ],
           SuggestionsFailed() => [_RetryRow(onRetry: onRetry)],
         },
-        PillButton(
-          label: 'Type your own answer',
-          style: PillStyle.outlined,
-          onPressed: onType,
-        ),
-        _gap,
+        if (suggestions.nothingToSuggest)
+          composer
+        else
+          PillButton(
+            label: typeLabel,
+            style: PillStyle.outlined,
+            fontSize: 23,
+            onPressed: onType,
+          ),
+        _groupGap,
         PillButton(
           label: 'NOT interested',
           style: PillStyle.danger,

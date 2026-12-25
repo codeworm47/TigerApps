@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -31,6 +32,7 @@ class _MessageStageState extends State<MessageStage>
   );
   bool _started = false;
   double _fontSize = double.infinity;
+  Timer? _regrow;
 
   @override
   void didChangeDependencies() {
@@ -45,7 +47,19 @@ class _MessageStageState extends State<MessageStage>
   }
 
   @override
+  void didUpdateWidget(MessageStage old) {
+    super.didUpdateWidget(old);
+    if (widget.height == old.height) return;
+    _regrow?.cancel();
+    _regrow = Timer(
+      Motion.quick,
+      () => setState(() => _fontSize = double.infinity),
+    );
+  }
+
+  @override
   void dispose() {
+    _regrow?.cancel();
     _opacity.dispose();
     _entrance.dispose();
     super.dispose();

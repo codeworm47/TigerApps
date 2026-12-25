@@ -59,7 +59,7 @@ void main() {
     await tap(pill);
     await waitFor(onStage(reply));
 
-    await tap(find.text('Type your own answer'));
+    await tap(find.text('Type YOUR answer!'));
     await type("What's your name?");
     await waitFor(onStage("What's your name?"));
     await tester.pump(const Duration(seconds: 5));
@@ -67,6 +67,10 @@ void main() {
     expect(suggestions, findsNothing);
     expect(find.textContaining('Retry'), findsNothing);
 
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus,
+      isTrue,
+    );
     await tap(find.text('NOT interested'));
     await waitFor(find.text('No hard feelings!'));
 
