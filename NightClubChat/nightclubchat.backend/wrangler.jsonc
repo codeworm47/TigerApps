@@ -1,0 +1,29 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "nightclubchat-backend",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-12-25",
+	"vars": {
+		"LLM_PROVIDER": "openai",
+		"LLM_MODEL": "gpt-6-luna",
+		"LLM_REASONING_EFFORT": "none",
+		"LLM_HEDGE_MS": "0"
+	},
+	"ai": {
+		"binding": "AI",
+		"remote": true
+	},
+	"ratelimits": [
+		{
+			"name": "RATE_LIMITER",
+			"namespace_id": "7341",
+			"simple": {
+				"limit": 30,
+				"period": 60
+			}
+		}
+	],
+	"observability": {
+		"enabled": true
+	}
+}

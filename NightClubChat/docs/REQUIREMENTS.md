@@ -8,16 +8,16 @@ A mobile app for loud places (night clubs, parties) where people can't hear each
 |---|---|
 | Mobile | Flutter (iOS + Android), single codebase |
 | Data | Firebase: Firestore (chats/messages) + Anonymous Auth |
-| Suggestions API | Cloudflare Python Workers (`WorkerEntrypoint`), managed with `pywrangler` + `uv` (`pyproject.toml`) |
-| LLM | OpenAI via LangChain (`langchain-core` + `langchain-openai`, `ChatOpenAI`, async `ainvoke`) |
-| Config | Secrets `OPENAI_API_KEY`, `APP_KEY` (via `wrangler secret put`) and var `OPENAI_MODEL`, set by the deploy script; read from `self.env`. Default model: a cheap, small one (e.g. `gpt-4.1-nano` / `gpt-5-nano`) |
+| Suggestions API | Cloudflare Workers in **TypeScript** (module syntax, `export default { fetch }`), managed with `wrangler` + `npm` (`package.json`, `wrangler.jsonc`) |
+| LLM | Called directly with `fetch`, no SDK/LangChain, using structured outputs (`response_format: json_schema`, strict). Provider is configurable: OpenAI (default), Groq or Cerebras (all OpenAI-compatible Chat Completions), or Workers AI via the `AI` binding |
+| Config | Secrets `APP_KEY` and the active provider's key (`OPENAI_API_KEY` / `GROQ_API_KEY` / `CEREBRAS_API_KEY`) via `wrangler secret put`; vars `LLM_PROVIDER`, `LLM_MODEL`, `LLM_REASONING_EFFORT`, `LLM_MAX_TOKENS`, `LLM_HEDGE_MS`, set by the deploy script; read from `env`. Default: OpenAI `gpt-6-luna` with `reasoning_effort: none` (OpenAI nano models are retired; don't use them) |
 
-### 2.1 Backend Feasibility (verified)
-- LangChain is officially supported on Cloudflare Python Workers ([docs](https://developers.cloudflare.com/workers/languages/python/packages/langchain/), [example](https://github.com/cloudflare/python-workers-examples/tree/main/langchain)).
-- Only async HTTP works (httpx/aiohttp) → always use `ainvoke`, never sync `invoke`.
-- Packages must be pure Python or Pyodide-provided; pin versions that build under `pywrangler`.
-- If `with_structured_output` is unavailable in the resolved version, use OpenAI JSON mode + `JsonOutputParser`.
-- Fallback (if LangChain breaks): drop LangChain and use the official OpenAI SDK (`AsyncOpenAI`, structured outputs). It is already a dependency of `langchain-openai`, so it is known to run. Same API contract.
+### 2.1 Backend Choices (verified by measurement)
+- Latency is the top priority (see NFR-3). End-to-end time is dominated by the LLM call; the Worker itself must add almost nothing.
+- TypeScript instead of Python Workers: the Python Worker (Pyodide + LangChain, 36 MB bundle) measured 0.5–0.85s cold starts and needed runtime workarounds. The TypeScript Worker is ~13 KB, cold-starts in ~70 ms end to end, and adds ~40 ms on warm requests.
+- No LangChain/SDK: one `fetch` per request keeps CPU and startup minimal; structured outputs guarantee the response shape.
+- Hedging (`LLM_HEDGE_MS` > 0): if the LLM hasn't answered within that many ms, a second identical request is started and the first answer wins (the other is aborted). It also retries once on a fast failure. Off (`0`) by default; enable only when benchmarks show it cuts the tail.
+- AWS Lambda was considered and rejected: worse cold starts (unless paying for provisioned concurrency) and single-region hosting.
 
 ## 3. Repo Layout
 ```
@@ -57,7 +57,7 @@ NightClubChat/
   3. "Type your own answer" → opens the text input
   4. **"NOT interested"** — red button
 - FR-3.3 Tapping option 1 or 2 sends it as the reply (same display flow, sides swap).
-- FR-3.4 Options 1–2 show a loading shimmer while fetching; on error/timeout (5s) they are hidden with a small "retry" control. Options 3–4 are always available.
+- FR-3.4 Options 1–2 show a loading shimmer while fetching; on error/timeout (5s) they are hidden with a small "retry" control. If the API returns no suggestions (empty array, see FR-5), options 1–2 are hidden without a retry control. Options 3–4 are always available.
 - FR-3.5 "NOT interested" adds a final system message, marks the chat `ended`, and shows a friendly closing screen. The user may still continue later (reopens the chat).
 - FR-3.6 Previous messages are scrollable above/behind the current display, in a normal chat-bubble layout (`me` right, `them` left).
 
@@ -76,9 +76,14 @@ NightClubChat/
   ```json
   { "suggestions": ["string", "string"] }
   ```
+  or, when no reply can naturally be suggested:
+  ```json
+  { "suggestions": [] }
+  ```
 - Errors: `400` invalid input, `401` missing/wrong `X-App-Key`, `429` rate limited, `502` LLM failure. Body: `{ "error": "string" }`.
 - Rules:
-  - Exactly 2 suggestions, each ≤ 80 chars, playful and flirtatious, never explicit, offensive or pressuring.
+  - Suggest only when a reply is naturally suggestible. If a natural reply needs a personal fact that only the replier knows (e.g. "what's your name?", age, where they're from, job, phone number/social handle, relationship status), return an empty array: the other person must answer themselves.
+  - Otherwise exactly 2 suggestions, each ≤ 80 chars, playful and flirtatious, never explicit, offensive or pressuring, never inventing personal facts about the replier.
   - Reply in the same language as `message`.
   - Use structured output (see 2.1) to guarantee the shape.
   - Low token budget (`max_tokens` ~100), temperature ~0.9.
@@ -103,7 +108,7 @@ users/{uid}/chats/{chatId}/messages/{messageId}
 ## 7. Non-Functional
 - NFR-1 Dark theme by default (club lighting); high contrast; large tap targets (≥ 56pt).
 - NFR-2 Keep screen awake while in Chat view.
-- NFR-3 Suggestions p95 latency < 3s.
+- NFR-3 Suggestions p95 latency < 3s. Latency is the top backend priority: no cold starts, minimal per-request overhead, fastest viable LLM provider.
 - NFR-4 No sign-up flow; anonymous auth is silent on first launch.
 - NFR-5 Portrait only.
 
@@ -117,16 +122,16 @@ Audience: mostly guys showing the screen to a girl they want to impress. The scr
 - Chat List can be calmer but uses the same palette and font.
 
 ## 8. Backend Delivery (implementor agent)
-The backend agent has full access to the Cloudflare CLI (`wrangler` / `pywrangler`) and owns implementation, deployment and verification end to end.
+The backend agent has full access to the Cloudflare CLI (`wrangler`) and owns implementation, deployment and verification end to end.
 
 1. Implement the Worker and unit tests (mock the LLM) under `nightclubchat.backend/`.
-2. Provide a deploy script (e.g. `deploy.sh`) that deploys and sets `OPENAI_MODEL`; it must never contain secret values.
-3. Run locally with `pywrangler dev` and pass the tests.
-4. Deploy with `pywrangler deploy` and record the Worker URL in `nightclubchat.backend/README.md`.
+2. Provide a deploy script (e.g. `deploy.sh`) that deploys and sets the `LLM_*` vars; it must never contain secret values.
+3. Run locally with `npx wrangler dev` and pass the tests (`npm test`, Vitest with the Workers runtime).
+4. Deploy with `./deploy.sh` (`wrangler deploy`) and record the Worker URL in `nightclubchat.backend/README.md`.
 5. Secrets:
    - `APP_KEY`: the agent generates a random value itself, sets it with `wrangler secret put APP_KEY` (piped, never echoed), keeps it only in a gitignored `.dev.vars`, and tells the user where it is.
-   - `OPENAI_API_KEY`: the agent **must not** ask for it in chat or write it to any file, log or command line. It gives the user the exact command to run in **their own terminal** (e.g. `cd nightclubchat.backend && npx wrangler secret put OPENAI_API_KEY`, input is hidden), then waits until the user confirms.
-6. Run smoke tests against the **deployed** URL: valid request → `200` with 2 suggestions; no `X-App-Key` → `401`; empty message → `400`. Check that latency meets NFR-3.
+   - LLM provider keys (`OPENAI_API_KEY`, `GROQ_API_KEY`, `CEREBRAS_API_KEY`): the agent **must not** ask for them in chat or write them to any file, log or command line. It gives the user the exact command to run in **their own terminal** (e.g. `cd nightclubchat.backend && npx wrangler secret put OPENAI_API_KEY`, input is hidden), then waits until the user confirms.
+6. Run smoke tests against the **deployed** URL: valid request → `200` with 2 suggestions; personal question (e.g. "What's your name?") → `200` with `[]`; no `X-App-Key` → `401`; empty message → `400`. Check that latency meets NFR-3.
 7. Report back with the URL, test results and any remaining issues. The task is done only when the deployed smoke tests pass.
 
 ## 9. Out of Scope (v1)
