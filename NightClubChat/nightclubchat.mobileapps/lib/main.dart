@@ -10,8 +10,11 @@ import 'firebase_options.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  if (!AppConfig.isComplete) {
-    debugPrint('API_URL or APP_KEY is missing: suggestions will not load.');
+  if (AppConfig.missing.isNotEmpty) {
+    debugPrint(
+      'Missing ${AppConfig.missing.join(', ')}. '
+      'Run with --dart-define-from-file=.env',
+    );
   }
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks([

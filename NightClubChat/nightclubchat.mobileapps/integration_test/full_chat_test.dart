@@ -14,7 +14,11 @@ void main() {
   testWidgets('full chat against the real backend and Firebase', (
     tester,
   ) async {
-    expect(AppConfig.isComplete, isTrue, reason: 'pass the --dart-defines');
+    expect(
+      AppConfig.missing,
+      isEmpty,
+      reason: 'pass --dart-define-from-file=.env',
+    );
 
     Future<void> waitFor(Finder finder, {int seconds = 10}) async {
       final deadline = DateTime.now().add(Duration(seconds: seconds));

@@ -2,24 +2,33 @@
 
 Flutter app (iOS + Android) for `../docs/REQUIREMENTS.md`: type a line, show it big, pass the phone, get a reply.
 
-- **Firebase project:** `nightclubchat-tigerapps` (Firestore Standard, `eur3`; Anonymous Auth)
+- **Firebase project:** `tigerapps-43655` (Firestore Standard, `eur3`; Anonymous Auth)
 - **App id / bundle id:** `com.tigerapps.nightclubchat`
 - **Suggestions API:** see `../nightclubchat.backend/README.md`
 
 ## Run
 
-`API_URL` and `APP_KEY` are passed at build time. `APP_KEY` is read from the backend's gitignored `.dev.vars`; never write it into a file here. Run from this folder.
+Settings and keys come from a gitignored `.env` in this folder. On a fresh clone, copy the template and fill it in:
+
+```bash
+cp .env.example .env
+```
+
+- `APP_KEY`: in the backend's `.dev.vars`
+- `FIREBASE_ANDROID_API_KEY`, `FIREBASE_IOS_API_KEY`: `firebase apps:sdkconfig android` and `firebase apps:sdkconfig ios`
+
+Don't run `flutterfire configure`: it writes the keys back into `lib/firebase_options.dart`. Run from this folder.
 
 iOS simulator:
 
 ```bash
-flutter run -d "iPhone 18 Pro" --dart-define=API_URL=https://nightclubchat-backend.nightclubchat-backend.workers.dev --dart-define=APP_KEY="$(. ../nightclubchat.backend/.dev.vars && echo $APP_KEY)"
+flutter run -d "iPhone 18 Pro" --dart-define-from-file=.env
 ```
 
 Android emulator:
 
 ```bash
-flutter run -d emulator-5554 --dart-define=API_URL=https://nightclubchat-backend.nightclubchat-backend.workers.dev --dart-define=APP_KEY="$(. ../nightclubchat.backend/.dev.vars && echo $APP_KEY)"
+flutter run -d emulator-5554 --dart-define-from-file=.env
 ```
 
 Boot the device first (`open -a Simulator`, `flutter emulators --launch Pixel_10`). `flutter devices` lists the ids.
@@ -34,7 +43,7 @@ flutter test
 `integration_test/full_chat_test.dart` walks a whole chat against the real backend and Firebase, checks what the server stored, then deletes the chat:
 
 ```bash
-flutter test --no-uninstall integration_test -d <device-id> --dart-define=API_URL=https://nightclubchat-backend.nightclubchat-backend.workers.dev --dart-define=APP_KEY="$(. ../nightclubchat.backend/.dev.vars && echo $APP_KEY)"
+flutter test --no-uninstall integration_test -d <device-id> --dart-define-from-file=.env
 ```
 
 After changing a mocked class: `dart run build_runner build`.
